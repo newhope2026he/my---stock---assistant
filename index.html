@@ -1,0 +1,1217 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://query1.finance.yahoo.com https://api.allorigins.win https://cors.isomorphic-git.org; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+  />
+  <meta
+    http-equiv="Permissions-Policy"
+    content="camera=(), microphone=(), geolocation=(), fullscreen=(self), payment=(), usb=(), serial=(), bluetooth=(), accelerometer=(), gyroscope=(), magnetometer=(), autoplay=(self)"
+  />
+  <title>주식 비서 앱</title>
+  <style>
+    :root {
+      --fresh-green: #21b36a;
+      --fresh-green-dark: #178a50;
+      --text-light: #ffffff;
+      --bg: #f4fff8;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: "Pretendard", "Noto Sans KR", sans-serif;
+      background: linear-gradient(180deg, #f7fff9 0%, var(--bg) 100%);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .main-screen {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    .search-area {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 22px;
+      width: min(92vw, 420px);
+    }
+
+    .start-search-btn {
+      width: min(68vw, 360px);
+      aspect-ratio: 1 / 1;
+      border: none;
+      border-radius: 50%;
+      background: radial-gradient(circle at 30% 25%, #63d69b 0%, var(--fresh-green) 58%, var(--fresh-green-dark) 100%);
+      color: var(--text-light);
+      font-size: clamp(1.2rem, 2.6vw, 1.9rem);
+      font-weight: 800;
+      letter-spacing: -0.3px;
+      line-height: 1.4;
+      cursor: pointer;
+      box-shadow:
+        0 18px 40px rgba(33, 179, 106, 0.35),
+        inset 0 3px 8px rgba(255, 255, 255, 0.22);
+      transition: transform 0.15s ease, box-shadow 0.2s ease, filter 0.2s ease;
+      padding: 20px;
+      text-align: center;
+    }
+
+    .start-search-btn:hover {
+      transform: translateY(-3px) scale(1.01);
+      box-shadow:
+        0 24px 48px rgba(33, 179, 106, 0.42),
+        inset 0 3px 8px rgba(255, 255, 255, 0.24);
+      filter: saturate(1.08);
+    }
+
+    .start-search-btn:active {
+      transform: translateY(1px) scale(0.995);
+    }
+
+    .start-search-btn:focus-visible {
+      outline: 4px solid rgba(33, 179, 106, 0.25);
+      outline-offset: 6px;
+    }
+
+    .stock-search-row {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .stock-search-input {
+      flex: 1;
+      height: 48px;
+      border: 2px solid rgba(33, 179, 106, 0.3);
+      border-radius: 14px;
+      padding: 0 14px;
+      font-size: 1rem;
+      background: #ffffff;
+      outline: none;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .stock-search-input:focus {
+      border-color: var(--fresh-green);
+      box-shadow: 0 0 0 4px rgba(33, 179, 106, 0.14);
+    }
+
+    .stock-search-input::placeholder {
+      color: #7cae93;
+    }
+
+    .stock-search-icon-btn {
+      width: 48px;
+      height: 48px;
+      border: none;
+      border-radius: 14px;
+      background: var(--fresh-green);
+      color: #ffffff;
+      font-size: 1.2rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 8px 18px rgba(33, 179, 106, 0.3);
+      transition: transform 0.15s ease, background-color 0.2s ease;
+    }
+
+    .stock-search-icon-btn:hover {
+      background: var(--fresh-green-dark);
+      transform: translateY(-1px);
+    }
+
+    .stock-search-icon-btn:active {
+      transform: translateY(1px);
+    }
+
+    .result-card {
+      width: 100%;
+      display: none;
+      background: #ffffff;
+      border-radius: 20px;
+      padding: 18px 18px 16px;
+      border: 1px solid rgba(33, 179, 106, 0.18);
+      box-shadow:
+        0 14px 32px rgba(23, 138, 80, 0.12),
+        0 2px 8px rgba(0, 0, 0, 0.04);
+    }
+
+    .result-card.show {
+      display: block;
+      animation: fade-up 0.25s ease;
+    }
+
+    .result-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+
+    .result-name {
+      margin: 0;
+      font-size: 1.15rem;
+      color: #10442b;
+      font-weight: 800;
+    }
+
+    .result-code {
+      font-size: 0.82rem;
+      color: #6e8c7c;
+      font-weight: 600;
+    }
+
+    .result-price {
+      margin: 0;
+      font-size: 1.65rem;
+      font-weight: 800;
+      color: #113f29;
+      letter-spacing: -0.3px;
+    }
+
+    .result-change {
+      margin: 4px 0 14px;
+      color: #127d49;
+      font-weight: 700;
+      font-size: 0.95rem;
+    }
+
+    .chart-box {
+      height: 130px;
+      border-radius: 14px;
+      background: linear-gradient(180deg, #ebfff4 0%, #f7fffa 100%);
+      border: 1px solid rgba(33, 179, 106, 0.2);
+      padding: 10px;
+    }
+
+    .chart-box svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .portfolio-card {
+      width: 100%;
+      background: #ffffff;
+      border-radius: 20px;
+      padding: 18px;
+      border: 1px solid rgba(33, 179, 106, 0.2);
+      box-shadow: 0 10px 26px rgba(19, 117, 69, 0.1);
+    }
+
+    .portfolio-title {
+      margin: 0 0 12px;
+      font-size: 1.08rem;
+      font-weight: 800;
+      color: #12422b;
+    }
+
+    .holding-item {
+      background: #f4fff8;
+      border: 1px solid rgba(33, 179, 106, 0.2);
+      border-radius: 14px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+
+    .holding-main {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .holding-name {
+      font-weight: 800;
+      color: #0f3d26;
+    }
+
+    .holding-meta {
+      margin-top: 4px;
+      font-size: 0.9rem;
+      color: #4d6a5c;
+    }
+
+    .holding-price {
+      font-weight: 800;
+      color: #11663c;
+      font-size: 0.95rem;
+    }
+
+    .holding-pnl-grid {
+      margin-top: 10px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .pnl-item {
+      background: #ffffff;
+      border: 1px solid rgba(33, 179, 106, 0.16);
+      border-radius: 10px;
+      padding: 8px 10px;
+    }
+
+    .pnl-label {
+      font-size: 0.78rem;
+      color: #5d7a6c;
+      margin-bottom: 2px;
+    }
+
+    .pnl-value {
+      font-size: 0.98rem;
+      font-weight: 800;
+      letter-spacing: -0.2px;
+      color: #1d3f2d;
+    }
+
+    .profit-up {
+      color: #d61f38;
+    }
+
+    .profit-down {
+      color: #1f4fd6;
+    }
+
+    .target-row {
+      display: flex;
+      gap: 8px;
+      margin: 10px 0;
+    }
+
+    .target-input {
+      flex: 1;
+      height: 40px;
+      border: 2px solid rgba(33, 179, 106, 0.28);
+      border-radius: 12px;
+      padding: 0 10px;
+      outline: none;
+      font-size: 0.95rem;
+    }
+
+    .target-input:focus {
+      border-color: var(--fresh-green);
+    }
+
+    .mini-btn {
+      border: none;
+      border-radius: 12px;
+      padding: 0 12px;
+      height: 40px;
+      background: var(--fresh-green);
+      color: #ffffff;
+      cursor: pointer;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .mini-btn:hover {
+      background: var(--fresh-green-dark);
+    }
+
+    .etiquette-panel {
+      margin-top: 8px;
+      background: #f8fffb;
+      border: 1px dashed rgba(33, 179, 106, 0.35);
+      border-radius: 12px;
+      padding: 10px;
+    }
+
+    .etiquette-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 44px;
+      height: 24px;
+    }
+
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .slider {
+      position: absolute;
+      inset: 0;
+      cursor: pointer;
+      background-color: #bcd8ca;
+      transition: 0.2s;
+      border-radius: 20px;
+    }
+
+    .slider::before {
+      content: "";
+      position: absolute;
+      height: 18px;
+      width: 18px;
+      left: 3px;
+      bottom: 3px;
+      background-color: white;
+      transition: 0.2s;
+      border-radius: 50%;
+    }
+
+    .switch input:checked + .slider {
+      background-color: var(--fresh-green);
+    }
+
+    .switch input:checked + .slider::before {
+      transform: translateX(20px);
+    }
+
+    .etiquette-time-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 8px;
+      font-size: 0.85rem;
+      color: #2f654b;
+    }
+
+    .time-input {
+      height: 34px;
+      border: 1px solid rgba(33, 179, 106, 0.3);
+      border-radius: 9px;
+      padding: 0 6px;
+      background: #ffffff;
+      color: #1d5138;
+    }
+
+    .price-alert {
+      display: none;
+      margin-top: 8px;
+      background: #e9fff3;
+      color: #0f693d;
+      border: 1px solid rgba(33, 179, 106, 0.4);
+      border-radius: 12px;
+      padding: 9px 10px;
+      font-size: 0.9rem;
+      font-weight: 700;
+    }
+
+    .price-alert.show {
+      display: block;
+    }
+
+    .alert-action-row {
+      display: none;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .alert-action-row.show {
+      display: flex;
+    }
+
+    .sell-complete-btn {
+      margin-top: 10px;
+      width: 100%;
+      height: 40px;
+      border: 1px solid rgba(207, 43, 58, 0.45);
+      border-radius: 12px;
+      background: #fff3f4;
+      color: #a31622;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .sell-complete-btn:hover {
+      background: #ffe9ec;
+    }
+
+    .portfolio-empty {
+      display: none;
+      margin: 4px 0 0;
+      padding: 12px;
+      border-radius: 12px;
+      background: #f7fffa;
+      border: 1px dashed rgba(33, 179, 106, 0.32);
+      color: #3e6a53;
+      font-size: 0.92rem;
+      font-weight: 700;
+      text-align: center;
+    }
+
+    .portfolio-empty.show {
+      display: block;
+    }
+
+    .advice-panel {
+      margin-top: 12px;
+    }
+
+    .profile-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 9px;
+    }
+
+    .profile-label {
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: #295943;
+    }
+
+    .profile-select {
+      flex: 1;
+      height: 38px;
+      border-radius: 10px;
+      border: 1px solid rgba(33, 179, 106, 0.3);
+      background: #ffffff;
+      padding: 0 8px;
+    }
+
+    .advice-bubble {
+      position: relative;
+      background: #e8fff2;
+      border: 1px solid rgba(33, 179, 106, 0.4);
+      border-radius: 14px;
+      padding: 10px 12px;
+      color: #0f5633;
+      font-size: 0.92rem;
+      line-height: 1.45;
+      font-weight: 700;
+    }
+
+    .advice-bubble::before {
+      content: "";
+      position: absolute;
+      top: -7px;
+      left: 16px;
+      width: 12px;
+      height: 12px;
+      background: #e8fff2;
+      border-top: 1px solid rgba(33, 179, 106, 0.4);
+      border-left: 1px solid rgba(33, 179, 106, 0.4);
+      transform: rotate(45deg);
+    }
+
+    .advice-bubble.urgent {
+      background: #fff0f0;
+      color: #aa1520;
+      border-color: rgba(207, 43, 58, 0.45);
+    }
+
+    .stock-modal {
+      position: fixed;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: rgba(11, 40, 26, 0.42);
+      z-index: 99999;
+      padding: 20px;
+    }
+
+    .stock-modal.show {
+      display: flex;
+    }
+
+    .stock-modal-card {
+      width: min(92vw, 460px);
+      background: #ffffff;
+      border-radius: 18px;
+      border: 2px solid rgba(23, 138, 80, 0.16);
+      box-shadow: 0 18px 48px rgba(10, 48, 30, 0.24);
+      padding: 18px 18px 16px;
+      color: #184c34;
+    }
+
+    .stock-modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .stock-modal-title {
+      margin: 0;
+      font-size: 1.05rem;
+      font-weight: 800;
+    }
+
+    .stock-modal-close {
+      width: 34px;
+      height: 34px;
+      border: none;
+      border-radius: 50%;
+      background: #e8f8ef;
+      color: #176941;
+      cursor: pointer;
+      font-size: 1rem;
+      font-weight: 700;
+    }
+
+    .stock-modal-close:hover {
+      background: #d8f2e4;
+    }
+
+    .stock-modal-body {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      display: grid;
+      gap: 8px;
+    }
+
+    .stock-modal-item {
+      border: 1px solid rgba(23, 138, 80, 0.16);
+      border-radius: 12px;
+      padding: 10px 12px;
+      background: #f8fff9;
+      font-size: 0.95rem;
+      line-height: 1.5;
+    }
+
+    .stock-modal-status {
+      margin: 8px 0 0;
+      color: #36785a;
+      font-size: 0.9rem;
+    }
+
+    @keyframes fade-up {
+      from {
+        opacity: 0;
+        transform: translateY(6px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="main-screen">
+    <section class="search-area">
+      <button class="start-search-btn" id="startSearchBtn">
+        종목 검색<br />시작하기
+      </button>
+      <form class="stock-search-row" id="stockSearchForm">
+        <input
+          type="text"
+          class="stock-search-input"
+          id="stockSearchInput"
+          placeholder="종목명을 입력하세요"
+          aria-label="종목명 입력"
+        />
+        <button type="submit" class="stock-search-icon-btn" aria-label="종목 검색">
+          🔍
+        </button>
+      </form>
+      <article class="result-card" id="resultCard" aria-live="polite">
+        <div class="result-head">
+          <h2 class="result-name">삼성전자</h2>
+          <span class="result-code">005930.KS</span>
+        </div>
+        <p class="result-price">₩79,100</p>
+        <p class="result-change">+1,200 (+1.54%) 오늘</p>
+        <div class="chart-box" aria-label="삼성전자 주가 차트 자리">
+          <svg viewBox="0 0 320 120" role="img" aria-label="삼성전자 주가 라인 차트">
+            <polyline
+              points="4,92 38,88 70,82 104,78 136,72 168,76 202,60 236,58 268,44 316,35"
+              fill="none"
+              stroke="#21b36a"
+              stroke-width="4"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+        </div>
+      </article>
+      <section class="portfolio-card">
+        <h3 class="portfolio-title">나의 보유 주식</h3>
+        <article class="holding-item" id="holdingItem">
+          <div class="holding-main">
+            <div>
+              <div class="holding-name">SK하이닉스</div>
+              <div class="holding-meta">1주 · 매수가 1,568,000원</div>
+            </div>
+            <div class="holding-price" id="currentPriceText">현재가 1,571,000원</div>
+          </div>
+          <div class="holding-pnl-grid">
+            <div class="pnl-item">
+              <div class="pnl-label">현재 수익률</div>
+              <div class="pnl-value" id="profitRateText">+0.19%</div>
+            </div>
+            <div class="pnl-item">
+              <div class="pnl-label">수익 금액</div>
+              <div class="pnl-value" id="profitAmountText">+3,000원</div>
+            </div>
+          </div>
+          <div class="target-row">
+            <input
+              id="targetPriceInput"
+              class="target-input"
+              type="number"
+              min="0"
+              step="1000"
+              placeholder="목표 알림 가격 입력 (원)"
+              aria-label="목표 알림 가격 입력"
+            />
+            <button id="setAlertBtn" class="mini-btn" type="button">알림 설정</button>
+          </div>
+          <div class="etiquette-panel">
+            <div class="etiquette-top">
+              <strong>에티켓 모드 (방해 금지)</strong>
+              <label class="switch" aria-label="에티켓 모드 스위치">
+                <input id="etiquetteToggle" type="checkbox" />
+                <span class="slider"></span>
+              </label>
+            </div>
+            <div class="etiquette-time-row">
+              <span>시간</span>
+              <input id="quietStartInput" class="time-input" type="time" value="22:00" />
+              <span>~</span>
+              <input id="quietEndInput" class="time-input" type="time" value="08:00" />
+            </div>
+          </div>
+          <div class="price-alert" id="priceAlertBox"></div>
+          <div class="alert-action-row" id="alertActionRow">
+            <button id="ackAlertBtn" class="mini-btn" type="button">확인</button>
+            <button id="muteAlertBtn" class="mini-btn" type="button">알림 끄기</button>
+          </div>
+          <div class="advice-panel">
+            <div class="profile-row">
+              <label class="profile-label" for="riskProfileSelect">투자 성향</label>
+              <select id="riskProfileSelect" class="profile-select">
+                <option value="safe">안정형</option>
+                <option value="balanced" selected>균형형</option>
+                <option value="aggressive">공격형</option>
+              </select>
+              <button id="adviceBtn" class="mini-btn" type="button">조언 받기</button>
+            </div>
+            <div class="advice-bubble" id="adviceBubble">
+              현재 수익률과 투자 성향을 반영해 조언을 준비 중이에요.
+            </div>
+          </div>
+          <button id="sellCompleteBtn" class="sell-complete-btn" type="button">매도 완료</button>
+        </article>
+        <p class="portfolio-empty" id="portfolioEmptyText">보유 중인 종목이 없습니다. 새 매수 후 다시 관리할 수 있어요.</p>
+      </section>
+    </section>
+  </main>
+  <div class="stock-modal" id="stockModal" role="dialog" aria-modal="true" aria-labelledby="stockModalTitle">
+    <div class="stock-modal-card">
+      <div class="stock-modal-head">
+        <h2 class="stock-modal-title" id="stockModalTitle">오늘 거래량 상위 대형주 추천</h2>
+        <button class="stock-modal-close" id="closeStockModalBtn" aria-label="팝업 닫기">✕</button>
+      </div>
+      <ul class="stock-modal-body" id="stockModalBody"></ul>
+      <p class="stock-modal-status" id="stockModalStatus"></p>
+    </div>
+  </div>
+
+  <script>
+    // 개인정보 접근 API를 강제로 비활성화하여 주가/알림 기능만 허용합니다.
+    if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+      navigator.mediaDevices.getUserMedia = () => Promise.reject(new Error("camera/mic blocked"));
+    }
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition = () => {};
+      navigator.geolocation.watchPosition = () => -1;
+    }
+    if (navigator.contacts && navigator.contacts.select) {
+      navigator.contacts.select = () => Promise.reject(new Error("contacts blocked"));
+    }
+
+    const startSearchBtn = document.getElementById("startSearchBtn");
+    const stockSearchForm = document.getElementById("stockSearchForm");
+    const stockSearchInput = document.getElementById("stockSearchInput");
+    const resultCard = document.getElementById("resultCard");
+    const currentPriceText = document.getElementById("currentPriceText");
+    const holdingItem = document.getElementById("holdingItem");
+    const targetPriceInput = document.getElementById("targetPriceInput");
+    const setAlertBtn = document.getElementById("setAlertBtn");
+    const priceAlertBox = document.getElementById("priceAlertBox");
+    const alertActionRow = document.getElementById("alertActionRow");
+    const ackAlertBtn = document.getElementById("ackAlertBtn");
+    const muteAlertBtn = document.getElementById("muteAlertBtn");
+    const riskProfileSelect = document.getElementById("riskProfileSelect");
+    const adviceBtn = document.getElementById("adviceBtn");
+    const adviceBubble = document.getElementById("adviceBubble");
+    const profitRateText = document.getElementById("profitRateText");
+    const profitAmountText = document.getElementById("profitAmountText");
+    const etiquetteToggle = document.getElementById("etiquetteToggle");
+    const quietStartInput = document.getElementById("quietStartInput");
+    const quietEndInput = document.getElementById("quietEndInput");
+    const sellCompleteBtn = document.getElementById("sellCompleteBtn");
+    const portfolioEmptyText = document.getElementById("portfolioEmptyText");
+    const stockModal = document.getElementById("stockModal");
+    const stockModalBody = document.getElementById("stockModalBody");
+    const stockModalStatus = document.getElementById("stockModalStatus");
+    const closeStockModalBtn = document.getElementById("closeStockModalBtn");
+    const buyPrice = 1568000;
+    const alertDropThresholdRate = 0.25;
+    const profitProtectDropThreshold = 1.0;
+    let currentPrice = 1571000;
+    let targetAlertPrice = null;
+    let hasFiredForCurrentDrop = false;
+    let peakProfitRate = Number.NEGATIVE_INFINITY;
+    let lastProfitProtectAlertPeak = null;
+    let alarmLoopId = null;
+    let isStickyAlertActive = false;
+    let hasPosition = true;
+    const CANDIDATES = [
+      { symbol: "005930.KS", name: "삼성전자", kind: "주식" },
+      { symbol: "000660.KS", name: "SK하이닉스", kind: "주식" },
+      { symbol: "373220.KS", name: "LG에너지솔루션", kind: "주식" },
+      { symbol: "005380.KS", name: "현대차", kind: "주식" },
+      { symbol: "035420.KS", name: "NAVER", kind: "주식" },
+      { symbol: "105560.KS", name: "KB금융", kind: "주식" },
+      { symbol: "069500.KS", name: "KODEX 200", kind: "ETF" },
+      { symbol: "133690.KS", name: "TIGER 미국나스닥100", kind: "ETF" }
+    ];
+
+    function formatNumber(num) {
+      return Number(num).toLocaleString("ko-KR");
+    }
+
+    function openStockModal() {
+      stockModal.classList.add("show");
+    }
+
+    function closeStockModal() {
+      stockModal.classList.remove("show");
+    }
+
+    function renderRecommendations(items) {
+      stockModalBody.innerHTML = "";
+      items.forEach((item) => {
+        const li = document.createElement("li");
+        li.className = "stock-modal-item";
+        li.innerHTML =
+          `<strong>${item.name}</strong> [${item.kind || "종목"}] (${item.symbol.replace(".KS", "")})<br/>` +
+          `오늘 거래량: ${formatNumber(item.volume)}주`;
+        stockModalBody.appendChild(li);
+      });
+    }
+
+    async function fetchVolumeLeaders() {
+      const symbols = CANDIDATES.map((item) => item.symbol).join(",");
+      const yahooUrl = `https://query1.finance.yahoo.com/v7/finance/quote?symbols=${symbols}`;
+      const requestUrls = [
+        yahooUrl,
+        `https://cors.isomorphic-git.org/${yahooUrl}`,
+        `https://api.allorigins.win/raw?url=${encodeURIComponent(yahooUrl)}`
+      ];
+
+      let data = null;
+      let lastError = null;
+
+      for (const url of requestUrls) {
+        try {
+          const response = await fetch(url, { method: "GET" });
+          if (!response.ok) {
+            throw new Error(`HTTP ${response.status}`);
+          }
+          data = await response.json();
+          break;
+        } catch (error) {
+          lastError = error;
+        }
+      }
+
+      if (!data) {
+        throw new Error(`실시간 시세 조회에 실패했습니다. (${lastError?.message || "network error"})`);
+      }
+
+      const quotes = data?.quoteResponse?.result ?? [];
+      const bySymbol = new Map(CANDIDATES.map((item) => [item.symbol, item]));
+
+      const ranked = quotes
+        .map((quote) => ({
+          symbol: quote.symbol,
+          name: bySymbol.get(quote.symbol)?.name || quote.longName || quote.shortName || quote.symbol,
+          kind: bySymbol.get(quote.symbol)?.kind || "종목",
+          volume: Number(quote.regularMarketVolume || 0),
+          marketCap: Number(quote.marketCap || 0)
+        }))
+        .sort((a, b) => {
+          const volumeDiff = b.volume - a.volume;
+          if (volumeDiff !== 0) return volumeDiff;
+          return b.marketCap - a.marketCap;
+        });
+
+      const withVolume = ranked.filter((item) => item.volume > 0).slice(0, 2);
+      if (withVolume.length > 0) {
+        return withVolume;
+      }
+
+      const fallback = ranked.slice(0, 2);
+      if (fallback.length > 0) {
+        return fallback;
+      }
+
+      return CANDIDATES.slice(0, 2).map((item) => ({
+        symbol: item.symbol,
+        name: item.name,
+        kind: item.kind,
+        volume: 0,
+        marketCap: 0
+      }));
+    }
+
+    async function handleStartSearchClick() {
+      openStockModal();
+      stockModalBody.innerHTML = "";
+      stockModalStatus.textContent = "추천 종목을 불러오는 중입니다..";
+
+      try {
+        const leaders = await fetchVolumeLeaders();
+        renderRecommendations(leaders);
+        stockModalStatus.textContent = "실시간 데이터 기준으로 추천했어요.";
+      } catch (error) {
+        stockModalStatus.textContent = `추천 데이터를 불러오지 못했습니다: ${error.message}`;
+      }
+    }
+
+    if (startSearchBtn && stockModal && stockModalBody && stockModalStatus) {
+      startSearchBtn.addEventListener("click", handleStartSearchClick);
+    }
+    if (closeStockModalBtn && stockModal) {
+      closeStockModalBtn.addEventListener("click", closeStockModal);
+      stockModal.addEventListener("click", (event) => {
+        if (event.target === stockModal) {
+          closeStockModal();
+        }
+      });
+    }
+
+    function updateHoldingPnl() {
+      const profitAmount = currentPrice - buyPrice;
+      const profitRate = (profitAmount / buyPrice) * 100;
+      const sign = profitAmount >= 0 ? "+" : "";
+      const colorClass = profitAmount >= 0 ? "profit-up" : "profit-down";
+
+      currentPriceText.textContent = `현재가 ${currentPrice.toLocaleString("ko-KR")}원`;
+      profitRateText.textContent = `${sign}${profitRate.toFixed(2)}%`;
+      profitAmountText.textContent = `${sign}${profitAmount.toLocaleString("ko-KR")}원`;
+
+      profitRateText.classList.remove("profit-up", "profit-down");
+      profitAmountText.classList.remove("profit-up", "profit-down");
+      profitRateText.classList.add(colorClass);
+      profitAmountText.classList.add(colorClass);
+    }
+
+    updateHoldingPnl();
+
+    function timeToMinutes(timeText) {
+      const [h, m] = timeText.split(":").map(Number);
+      return h * 60 + m;
+    }
+
+    function isWithinQuietHours() {
+      if (!etiquetteToggle.checked) return false;
+      const start = timeToMinutes(quietStartInput.value || "22:00");
+      const end = timeToMinutes(quietEndInput.value || "08:00");
+      const now = new Date();
+      const nowMinutes = now.getHours() * 60 + now.getMinutes();
+
+      if (start === end) return true;
+      if (start < end) return nowMinutes >= start && nowMinutes < end;
+      return nowMinutes >= start || nowMinutes < end;
+    }
+
+    function isMarketOpen() {
+      // 한국 주식 시장 시간(09:00 ~ 15:30) 기준
+      const now = new Date();
+      const nowMinutes = now.getHours() * 60 + now.getMinutes();
+      const open = 9 * 60;
+      const close = 15 * 60 + 30;
+      return nowMinutes >= open && nowMinutes <= close;
+    }
+
+    function applyMarketClosedQuietMode() {
+      if (isMarketOpen()) return;
+      stopStickyAlert();
+      priceAlertBox.classList.remove("show");
+      adviceBubble.classList.remove("urgent");
+      adviceBubble.textContent = "지금은 장 시간이 아니에요. 현재가만 조용히 보여드릴게요.";
+    }
+
+    function playWarningTone() {
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextClass) return;
+      const audioCtx = new AudioContextClass();
+      const oscillator = audioCtx.createOscillator();
+      const gainNode = audioCtx.createGain();
+
+      oscillator.type = "sine";
+      oscillator.frequency.value = 880;
+      gainNode.gain.setValueAtTime(0.001, audioCtx.currentTime);
+      gainNode.gain.exponentialRampToValueAtTime(0.22, audioCtx.currentTime + 0.02);
+      gainNode.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.55);
+
+      oscillator.connect(gainNode);
+      gainNode.connect(audioCtx.destination);
+      oscillator.start();
+      oscillator.stop(audioCtx.currentTime + 0.56);
+    }
+
+    function shouldRingAlarm() {
+      return hasPosition && isMarketOpen() && !isWithinQuietHours();
+    }
+
+    function startStickyAlert(message) {
+      if (!shouldRingAlarm()) return;
+      isStickyAlertActive = true;
+      alertActionRow.classList.add("show");
+      playWarningTone();
+      if (alarmLoopId) return;
+
+      alarmLoopId = window.setInterval(() => {
+        if (!isStickyAlertActive || !shouldRingAlarm()) {
+          stopStickyAlert();
+          return;
+        }
+        playWarningTone();
+      }, 900);
+
+      sendPhoneLikeNotification(message);
+    }
+
+    function stopStickyAlert() {
+      isStickyAlertActive = false;
+      alertActionRow.classList.remove("show");
+      if (alarmLoopId) {
+        window.clearInterval(alarmLoopId);
+        alarmLoopId = null;
+      }
+    }
+
+    function sendPhoneLikeNotification(message) {
+      if (!("Notification" in window)) return;
+      if (Notification.permission === "granted") {
+        new Notification("주식 비서 알림", { body: message });
+      } else if (Notification.permission !== "denied") {
+        Notification.requestPermission().then((permission) => {
+          if (permission === "granted") {
+            new Notification("주식 비서 알림", { body: message });
+          }
+        });
+      }
+    }
+
+    function triggerActiveAlert(message, popupMessage = message) {
+      if (!shouldRingAlarm()) return;
+      startStickyAlert(message);
+      alert(popupMessage);
+    }
+
+    function checkTargetDropAlert() {
+      if (!hasPosition) return;
+      if (!targetAlertPrice) return;
+      if (!isMarketOpen()) return;
+
+      if (currentPrice < targetAlertPrice && !hasFiredForCurrentDrop) {
+        const message = `경고: 현재가 ${currentPrice.toLocaleString("ko-KR")}원이 목표 알림 가격 ${targetAlertPrice.toLocaleString("ko-KR")}원보다 하락했습니다.`;
+        priceAlertBox.textContent = message;
+        priceAlertBox.classList.add("show");
+        hasFiredForCurrentDrop = true;
+        triggerActiveAlert(message, "목표 알림 가격 아래로 하락했습니다!");
+      } else if (currentPrice >= targetAlertPrice) {
+        hasFiredForCurrentDrop = false;
+      }
+    }
+
+    function checkProfitProtectAlert() {
+      if (!hasPosition) return;
+      const profitRate = ((currentPrice - buyPrice) / buyPrice) * 100;
+      if (!isMarketOpen()) return;
+
+      if (profitRate > peakProfitRate) {
+        peakProfitRate = profitRate;
+        lastProfitProtectAlertPeak = null;
+      }
+
+      if (peakProfitRate <= 0) return;
+
+      const drawdown = peakProfitRate - profitRate;
+      if (drawdown >= profitProtectDropThreshold && lastProfitProtectAlertPeak !== peakProfitRate) {
+        const message = "수익 보존을 위해 매도를 검토하세요!";
+        adviceBubble.classList.add("urgent");
+        adviceBubble.textContent = message;
+        priceAlertBox.textContent = `최고 수익률 ${peakProfitRate.toFixed(2)}%에서 현재 ${profitRate.toFixed(2)}%로 하락했습니다. ${message}`;
+        priceAlertBox.classList.add("show");
+        triggerActiveAlert(message, "수익 보존을 위해 매도를 검토하세요!");
+        lastProfitProtectAlertPeak = peakProfitRate;
+      }
+    }
+
+    function updateUrgentAdviceIfNeeded() {
+      if (!hasPosition) return;
+      const profitRate = ((currentPrice - buyPrice) / buyPrice) * 100;
+      if (!isMarketOpen()) return;
+      if (profitRate <= alertDropThresholdRate) {
+        adviceBubble.classList.add("urgent");
+        adviceBubble.textContent = "지금 바로 매도를 검토하세요!";
+      }
+    }
+
+    stockSearchForm.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const keyword = stockSearchInput.value.trim();
+
+      if (!keyword) {
+        alert("종목명을 입력해 주세요.");
+        resultCard.classList.remove("show");
+        stockSearchInput.focus();
+        return;
+      }
+
+      if (keyword === "삼성전자" || keyword === "sk하이닉스" || keyword === "SK하이닉스") {
+        if (keyword !== "삼성전자") {
+          resultCard.querySelector(".result-name").textContent = "SK하이닉스";
+          resultCard.querySelector(".result-code").textContent = "000660.KS";
+          resultCard.querySelector(".result-price").textContent = "₩1,571,000";
+          resultCard.querySelector(".result-change").textContent = "+8,000 (+0.51%) 오늘";
+        } else {
+          resultCard.querySelector(".result-name").textContent = "삼성전자";
+          resultCard.querySelector(".result-code").textContent = "005930.KS";
+          resultCard.querySelector(".result-price").textContent = "₩79,100";
+          resultCard.querySelector(".result-change").textContent = "+1,200 (+1.54%) 오늘";
+        }
+        resultCard.classList.add("show");
+        return;
+      }
+
+      resultCard.classList.remove("show");
+      alert("지금은 '삼성전자' 또는 'SK하이닉스' 데모 결과를 보여줘요.");
+    });
+
+    setAlertBtn.addEventListener("click", () => {
+      if (!hasPosition) return;
+      const target = Number(targetPriceInput.value);
+
+      if (!target) {
+        priceAlertBox.classList.remove("show");
+        alert("알림 받을 목표 가격을 입력해 주세요.");
+        targetPriceInput.focus();
+        return;
+      }
+
+      targetAlertPrice = target;
+      hasFiredForCurrentDrop = false;
+      priceAlertBox.textContent = `하락 알림 설정 완료: 현재가가 ${target.toLocaleString("ko-KR")}원 아래로 떨어지면 경고를 보냅니다.`;
+      priceAlertBox.classList.add("show");
+      checkTargetDropAlert();
+      applyMarketClosedQuietMode();
+    });
+
+    ackAlertBtn.addEventListener("click", () => {
+      stopStickyAlert();
+    });
+
+    muteAlertBtn.addEventListener("click", () => {
+      stopStickyAlert();
+      targetAlertPrice = null;
+      hasFiredForCurrentDrop = false;
+      priceAlertBox.classList.remove("show");
+      priceAlertBox.textContent = "";
+    });
+
+    adviceBtn.addEventListener("click", () => {
+      if (!isMarketOpen()) {
+        applyMarketClosedQuietMode();
+        return;
+      }
+      if (!hasPosition) return;
+      const profile = riskProfileSelect.value;
+      const profitRate = ((currentPrice - buyPrice) / buyPrice) * 100;
+      const roundedRate = profitRate.toFixed(2);
+
+      adviceBubble.classList.remove("urgent");
+
+      if (profitRate <= alertDropThresholdRate) {
+        adviceBubble.classList.add("urgent");
+        adviceBubble.textContent = "지금 바로 매도를 검토하세요!";
+        return;
+      }
+
+      if (peakProfitRate > 0 && peakProfitRate - profitRate >= profitProtectDropThreshold) {
+        adviceBubble.classList.add("urgent");
+        adviceBubble.textContent = "수익 보존을 위해 매도를 검토하세요!";
+        return;
+      }
+
+      if (profile === "safe") {
+        adviceBubble.textContent = `안정형 기준 현재 수익률은 ${roundedRate}%예요. 목표 수익을 확보하려면 지금 일부 또는 전량 매도를 고려해 보세요.`;
+      } else if (profile === "balanced") {
+        adviceBubble.textContent = `균형형 기준 현재 수익률은 ${roundedRate}%예요. 절반은 보유하고 절반은 수익 실현하는 분할 전략이 적절해 보여요.`;
+      } else {
+        adviceBubble.textContent = `공격형 기준 현재 수익률은 ${roundedRate}%예요. 변동성을 감수한다면 추세를 더 지켜보며 보유 전략이 가능해요.`;
+      }
+    });
+
+    sellCompleteBtn.addEventListener("click", () => {
+      hasPosition = false;
+      stopStickyAlert();
+      targetAlertPrice = null;
+      hasFiredForCurrentDrop = false;
+      peakProfitRate = Number.NEGATIVE_INFINITY;
+      lastProfitProtectAlertPeak = null;
+      priceAlertBox.classList.remove("show");
+      priceAlertBox.textContent = "";
+      adviceBubble.classList.remove("urgent");
+      adviceBubble.textContent = "매도 완료! 보유 종목이 정리되어 초기 상태로 돌아갔어요.";
+      holdingItem.style.display = "none";
+      portfolioEmptyText.classList.add("show");
+      resultCard.classList.remove("show");
+      stockSearchInput.value = "";
+      targetPriceInput.value = "";
+    });
+
+    etiquetteToggle.addEventListener("change", () => {
+      if (!shouldRingAlarm()) stopStickyAlert();
+    });
+    quietStartInput.addEventListener("change", () => {
+      if (!shouldRingAlarm()) stopStickyAlert();
+    });
+    quietEndInput.addEventListener("change", () => {
+      if (!shouldRingAlarm()) stopStickyAlert();
+    });
+
+    // 데모용 가격 변동: 하향 이탈 알림/위험 조언 동작을 확인하기 쉽도록 구성합니다.
+    setInterval(() => {
+      const drift = Math.floor((Math.random() - 0.55) * 14000);
+      currentPrice = Math.max(1000000, currentPrice + drift);
+      if (hasPosition) {
+        updateHoldingPnl();
+      }
+      checkTargetDropAlert();
+      checkProfitProtectAlert();
+      updateUrgentAdviceIfNeeded();
+      applyMarketClosedQuietMode();
+    }, 6000);
+
+    updateUrgentAdviceIfNeeded();
+    applyMarketClosedQuietMode();
+  </script>
+</body>
+</html>
