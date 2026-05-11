@@ -50,6 +50,19 @@
       width: min(92vw, 420px);
     }
 
+    .market-tip-banner {
+      width: 100%;
+      background: #e9fff2;
+      border: 1px solid rgba(33, 179, 106, 0.35);
+      border-radius: 12px;
+      padding: 10px 12px;
+      color: #1a5a3d;
+      font-size: 0.9rem;
+      font-weight: 700;
+      line-height: 1.45;
+      text-align: center;
+    }
+
     .start-search-btn {
       width: min(68vw, 360px);
       aspect-ratio: 1 / 1;
@@ -459,6 +472,39 @@
       display: block;
     }
 
+    .manual-add-form {
+      margin-top: 12px;
+      display: grid;
+      gap: 8px;
+      width: 100%;
+    }
+
+    .manual-add-grid {
+      display: grid;
+      grid-template-columns: 1.3fr 1fr 0.8fr;
+      gap: 8px;
+      width: 100%;
+    }
+
+    .manual-input {
+      height: 38px;
+      border-radius: 10px;
+      border: 1px solid rgba(33, 179, 106, 0.32);
+      background: #ffffff;
+      padding: 0 10px;
+      outline: none;
+      font-size: 0.9rem;
+    }
+
+    .manual-input:focus {
+      border-color: var(--fresh-green);
+      box-shadow: 0 0 0 3px rgba(33, 179, 106, 0.14);
+    }
+
+    .manual-add-form .mini-btn {
+      width: 100%;
+    }
+
     .advice-panel {
       margin-top: 12px;
     }
@@ -609,6 +655,7 @@
 <body>
   <main class="main-screen">
     <section class="search-area">
+      <div class="market-tip-banner" id="marketTipBanner" aria-live="polite"></div>
       <button class="start-search-btn" id="startSearchBtn">
         종목 검색<br />시작하기
       </button>
@@ -649,10 +696,10 @@
         <article class="holding-item" id="holdingItem">
           <div class="holding-main">
             <div>
-              <div class="holding-name">SK하이닉스</div>
-              <div class="holding-meta">1주 · 매수가 1,568,000원</div>
+              <div class="holding-name" id="holdingNameText">삼성전자</div>
+              <div class="holding-meta" id="holdingMetaText">2주 · 매수가 264,500원</div>
             </div>
-            <div class="holding-price" id="currentPriceText">현재가 1,571,000원</div>
+            <div class="holding-price" id="currentPriceText">현재가 265,800원</div>
           </div>
           <div class="holding-pnl-grid">
             <div class="pnl-item">
@@ -713,6 +760,14 @@
           <button id="sellCompleteBtn" class="sell-complete-btn" type="button">매도 완료</button>
         </article>
         <p class="portfolio-empty" id="portfolioEmptyText">보유 중인 종목이 없습니다. 새 매수 후 다시 관리할 수 있어요.</p>
+        <form class="manual-add-form" id="manualAddForm">
+          <div class="manual-add-grid">
+            <input id="manualNameInput" class="manual-input" type="text" placeholder="종목명" aria-label="종목명 입력" />
+            <input id="manualBuyInput" class="manual-input" type="number" min="0" step="100" placeholder="매수가" aria-label="매수가 입력" />
+            <input id="manualQtyInput" class="manual-input" type="number" min="1" step="1" placeholder="수량" aria-label="수량 입력" />
+          </div>
+          <button class="mini-btn" type="submit">직접 종목 추가</button>
+        </form>
       </section>
     </section>
   </main>
@@ -743,7 +798,10 @@
     const startSearchBtn = document.getElementById("startSearchBtn");
     const stockSearchForm = document.getElementById("stockSearchForm");
     const stockSearchInput = document.getElementById("stockSearchInput");
+    const marketTipBanner = document.getElementById("marketTipBanner");
     const resultCard = document.getElementById("resultCard");
+    const holdingNameText = document.getElementById("holdingNameText");
+    const holdingMetaText = document.getElementById("holdingMetaText");
     const currentPriceText = document.getElementById("currentPriceText");
     const holdingItem = document.getElementById("holdingItem");
     const targetPriceInput = document.getElementById("targetPriceInput");
@@ -762,21 +820,34 @@
     const quietEndInput = document.getElementById("quietEndInput");
     const sellCompleteBtn = document.getElementById("sellCompleteBtn");
     const portfolioEmptyText = document.getElementById("portfolioEmptyText");
+    const manualAddForm = document.getElementById("manualAddForm");
+    const manualNameInput = document.getElementById("manualNameInput");
+    const manualBuyInput = document.getElementById("manualBuyInput");
+    const manualQtyInput = document.getElementById("manualQtyInput");
     const stockModal = document.getElementById("stockModal");
     const stockModalBody = document.getElementById("stockModalBody");
     const stockModalStatus = document.getElementById("stockModalStatus");
     const closeStockModalBtn = document.getElementById("closeStockModalBtn");
-    const buyPrice = 1568000;
+    const HOLDING_STORAGE_KEY = "stock-assistant-holding-v1";
+    const DEFAULT_HOLDING = {
+      name: "삼성전자",
+      symbol: "005930.KS",
+      quantity: 2,
+      buyPrice: 264500,
+      currentPrice: 285500
+    };
     const alertDropThresholdRate = 0.25;
     const profitProtectDropThreshold = 1.0;
-    let currentPrice = 1571000;
+    let holding = null;
+    let currentPrice = 0;
+    let buyPrice = 0;
     let targetAlertPrice = null;
     let hasFiredForCurrentDrop = false;
     let peakProfitRate = Number.NEGATIVE_INFINITY;
     let lastProfitProtectAlertPeak = null;
     let alarmLoopId = null;
     let isStickyAlertActive = false;
-    let hasPosition = true;
+    let hasPosition = false;
     const CANDIDATES = [
       { symbol: "005930.KS", name: "삼성전자", kind: "주식" },
       { symbol: "000660.KS", name: "SK하이닉스", kind: "주식" },
@@ -790,6 +861,143 @@
 
     function formatNumber(num) {
       return Number(num).toLocaleString("ko-KR");
+    }
+
+    function normalizeName(name) {
+      return String(name || "").replace(/\s+/g, "").toLowerCase();
+    }
+
+    function resolveSymbol(inputName) {
+      const raw = String(inputName || "").trim();
+      if (!raw) return null;
+
+      const upper = raw.toUpperCase();
+      if (/^\d{6}$/.test(raw)) return `${raw}.KS`;
+      if (/^\d{6}\.(KS|KQ)$/.test(upper)) return upper;
+
+      const exact = CANDIDATES.find((item) => item.name === raw);
+      if (exact) return exact.symbol;
+
+      const normalized = normalizeName(raw);
+      const byNormalizedName = CANDIDATES.find((item) => normalizeName(item.name) === normalized);
+      if (byNormalizedName) return byNormalizedName.symbol;
+
+      return null;
+    }
+
+    async function fetchQuoteData(symbol) {
+      const yahooUrl = `https://query1.finance.yahoo.com/v7/finance/quote?symbols=${encodeURIComponent(symbol)}`;
+      const requestUrls = [
+        yahooUrl,
+        `https://cors.isomorphic-git.org/${yahooUrl}`,
+        `https://api.allorigins.win/raw?url=${encodeURIComponent(yahooUrl)}`
+      ];
+
+      let lastError = null;
+      for (const url of requestUrls) {
+        try {
+          const response = await fetch(url, { method: "GET" });
+          if (!response.ok) throw new Error(`HTTP ${response.status}`);
+          const data = await response.json();
+          const quote = data?.quoteResponse?.result?.[0];
+          if (!quote || !quote.regularMarketPrice) throw new Error("현재가 데이터가 없습니다.");
+          return quote;
+        } catch (error) {
+          lastError = error;
+        }
+      }
+      throw new Error(`실시간 현재가 조회 실패: ${lastError?.message || "network error"}`);
+    }
+
+    async function refreshHoldingPrice() {
+      if (!holding || !holding.symbol) return;
+      try {
+        const quote = await fetchQuoteData(holding.symbol);
+        holding.currentPrice = Number(quote.regularMarketPrice);
+        if (!holding.name || holding.name === "직접추가종목") {
+          holding.name = quote.longName || quote.shortName || holding.name;
+        }
+        renderHoldingCard();
+        saveHoldingToStorage();
+      } catch (error) {
+        currentPriceText.textContent = "현재가 조회 실패";
+      }
+    }
+
+    function saveHoldingToStorage() {
+      localStorage.setItem(HOLDING_STORAGE_KEY, JSON.stringify({ holding }));
+    }
+
+    function loadHoldingFromStorage() {
+      try {
+        const raw = localStorage.getItem(HOLDING_STORAGE_KEY);
+        if (!raw) return { ...DEFAULT_HOLDING };
+        const parsed = JSON.parse(raw);
+        if (!parsed || !parsed.holding) return null;
+        const stored = parsed.holding;
+        if (stored.name === "삼성전자") {
+          return {
+            ...stored,
+          symbol: "005930.KS",
+            buyPrice: 264500,
+            quantity: 2,
+            currentPrice: 285500
+          };
+        }
+        return stored;
+      } catch (error) {
+        return { ...DEFAULT_HOLDING };
+      }
+    }
+
+    function renderHoldingCard() {
+      if (!holding) {
+        hasPosition = false;
+        holdingItem.style.display = "none";
+        portfolioEmptyText.classList.add("show");
+        return;
+      }
+
+      hasPosition = true;
+      if (!holding.symbol) {
+        holding.symbol = resolveSymbol(holding.name) || "005930.KS";
+      }
+      buyPrice = Number(holding.buyPrice);
+      currentPrice = Number(holding.currentPrice || holding.buyPrice);
+      if (currentPrice > buyPrice * 3 || currentPrice < buyPrice * 0.2) {
+        currentPrice = buyPrice;
+        holding.currentPrice = buyPrice;
+      }
+      holdingNameText.textContent = holding.name;
+      const symbolText = holding.symbol ? ` (${holding.symbol.replace(".KS", "")})` : "";
+      holdingMetaText.textContent = `${formatNumber(holding.quantity)}주 · 매수가 ${formatNumber(buyPrice)}원${symbolText}`;
+      holdingItem.style.display = "block";
+      portfolioEmptyText.classList.remove("show");
+      updateHoldingPnl();
+    }
+
+    function getTimeBandTip() {
+      const hour = new Date().getHours();
+      if (hour >= 9 && hour < 10) {
+        return "9~10시: 변동성 최대 구간이에요. 추격 매수보다 분할 접근이 안전합니다.";
+      }
+      if (hour >= 10 && hour < 12) {
+        return "10~12시: 방향성이 자리 잡히는 시간대예요. 거래량과 체결 강도를 함께 보세요.";
+      }
+      if (hour >= 12 && hour < 14) {
+        return "12~14시: 점심 시간대라 거래가 얇아질 수 있어요. 무리한 단타는 피하세요.";
+      }
+      if (hour >= 14 && hour < 15) {
+        return "14~15시: 종가 반영 매매가 늘어납니다. 목표가/손절가를 다시 점검하세요.";
+      }
+      if (hour >= 15 && hour < 16) {
+        return "15시 이후: 장 마감 구간입니다. 오늘 포지션을 정리할지 미리 결정해 두세요.";
+      }
+      return "장외 시간대: 뉴스와 공시를 확인하고 내일 전략을 가볍게 준비하세요.";
+    }
+
+    function updateTimeTipBanner() {
+      marketTipBanner.textContent = getTimeBandTip();
     }
 
     function openStockModal() {
@@ -904,8 +1112,11 @@
     }
 
     function updateHoldingPnl() {
-      const profitAmount = currentPrice - buyPrice;
-      const profitRate = (profitAmount / buyPrice) * 100;
+      if (!holding || !hasPosition) return;
+      const quantity = Number(holding.quantity || 1);
+      const perShareProfit = currentPrice - buyPrice;
+      const profitAmount = perShareProfit * quantity;
+      const profitRate = (perShareProfit / buyPrice) * 100;
       const sign = profitAmount >= 0 ? "+" : "";
       const colorClass = profitAmount >= 0 ? "profit-up" : "profit-down";
 
@@ -918,8 +1129,6 @@
       profitRateText.classList.add(colorClass);
       profitAmountText.classList.add(colorClass);
     }
-
-    updateHoldingPnl();
 
     function timeToMinutes(timeText) {
       const [h, m] = timeText.split(":").map(Number);
@@ -1170,6 +1379,7 @@
     });
 
     sellCompleteBtn.addEventListener("click", () => {
+      holding = null;
       hasPosition = false;
       stopStickyAlert();
       targetAlertPrice = null;
@@ -1180,11 +1390,48 @@
       priceAlertBox.textContent = "";
       adviceBubble.classList.remove("urgent");
       adviceBubble.textContent = "매도 완료! 보유 종목이 정리되어 초기 상태로 돌아갔어요.";
-      holdingItem.style.display = "none";
-      portfolioEmptyText.classList.add("show");
+      renderHoldingCard();
+      saveHoldingToStorage();
       resultCard.classList.remove("show");
       stockSearchInput.value = "";
       targetPriceInput.value = "";
+    });
+
+    manualAddForm.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const name = manualNameInput.value.trim();
+      const nextBuyPrice = Number(manualBuyInput.value);
+      const nextQty = Number(manualQtyInput.value);
+      const symbol = resolveSymbol(name);
+
+      if (!name || !nextBuyPrice || !nextQty) {
+        alert("종목명, 매수가, 수량을 모두 입력해 주세요.");
+        return;
+      }
+      if (!symbol) {
+        alert("지원되는 종목명을 입력하거나 6자리 종목코드(예: 005930)를 입력해 주세요.");
+        return;
+      }
+
+      holding = {
+        name,
+        symbol,
+        quantity: nextQty,
+        buyPrice: nextBuyPrice,
+        currentPrice: nextBuyPrice
+      };
+      hasFiredForCurrentDrop = false;
+      peakProfitRate = Number.NEGATIVE_INFINITY;
+      lastProfitProtectAlertPeak = null;
+      targetAlertPrice = null;
+      priceAlertBox.classList.remove("show");
+      priceAlertBox.textContent = "";
+      adviceBubble.classList.remove("urgent");
+      adviceBubble.textContent = `${name} ${formatNumber(nextQty)}주가 포트폴리오에 추가되었어요.`;
+      renderHoldingCard();
+      saveHoldingToStorage();
+      refreshHoldingPrice();
+      manualAddForm.reset();
     });
 
     etiquetteToggle.addEventListener("change", () => {
@@ -1197,18 +1444,23 @@
       if (!shouldRingAlarm()) stopStickyAlert();
     });
 
-    // 데모용 가격 변동: 하향 이탈 알림/위험 조언 동작을 확인하기 쉽도록 구성합니다.
+    holding = loadHoldingFromStorage();
+    renderHoldingCard();
+    refreshHoldingPrice();
+    updateTimeTipBanner();
+
     setInterval(() => {
-      const drift = Math.floor((Math.random() - 0.55) * 14000);
-      currentPrice = Math.max(1000000, currentPrice + drift);
-      if (hasPosition) {
-        updateHoldingPnl();
-      }
+      refreshHoldingPrice();
+    }, 30000);
+
+    setInterval(() => {
       checkTargetDropAlert();
       checkProfitProtectAlert();
       updateUrgentAdviceIfNeeded();
       applyMarketClosedQuietMode();
     }, 6000);
+
+    setInterval(updateTimeTipBanner, 60000);
 
     updateUrgentAdviceIfNeeded();
     applyMarketClosedQuietMode();
